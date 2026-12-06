@@ -18,10 +18,9 @@ drive lap → F9 (mark) → F10 (teleport back to the marker) → repeat
 
 | Component | Version |
 |---|---|
-| Windows | 10/11 (shared memory is Windows-only) |
+| Windows | 10/11 |
 | Assetto Corsa 1 (Steam) | any recent patch — **AC Evo is not supported** |
 | Custom Shaders Patch (CSP) | **0.3.x preview** (needs `physics.setCarPosition` / `setCarVelocity`, added in 0.3.0-preview124+) |
-| Python | not needed anymore — the app is a pure in-game Lua app (the `recorder/` folder is kept for reference/telemetry experiments) |
 
 Offline (single-player) sessions only — CSP ignores teleport calls online.
 
@@ -60,8 +59,8 @@ No external scripts, no terminal, no Python environment needed.
 
    **Wheel/button-box mapping:** if you don't want to reach for the keyboard
    mid-corner, map `F9`/`F10`/`F11` to buttons on your wheel or button box with
-   a tool like [JoyToKey](https://joytokey.net/en/) — the recorder listens for
-   global key presses, so any device that emits them works.
+   a tool like [JoyToKey](https://joytokey.net/en/) — the app listens for
+   in-game key presses, so any device that emits them works.
 
    The marker is also saved to
    `%USERPROFILE%\Documents\Assetto Corsa\corner_practice\marker.json`, so it
@@ -75,9 +74,6 @@ No external scripts, no terminal, no Python environment needed.
   + `physics.setCarVelocity(0, vel)` + `physics.engageGear(0, gear)` (gear
   re-engaged 0.25 s later as a safety net). Teleporting invalidates the current
   lap — expected; judge yourself by micro-sector times, not official laps.
-- `recorder/` contains the original external Python recorder (shared memory +
-  global hotkeys) kept for reference and telemetry experiments; it is **not
-  required** for the mod to work.
 
 See [docs/implementation-plan.md](docs/implementation-plan.md) for the full
 architecture and build notes.
@@ -90,8 +86,9 @@ architecture and build notes.
   UI: General → "Hide apps taskbar" is off; fully restart AC after copying files.
 - **Teleport does nothing / `setCarPosition: false`** — your CSP is too old;
   update to 0.3.x.
-- **Car lands in neutral / wheelspin** — make sure you restarted `recorder.py`
-  after updating, so markers include the `gear` field.
+- **Car lands in neutral / wheelspin** — the gear is re-engaged 0.25 s and 0.8 s
+  after the teleport; if it still drops to neutral, your CSP build may not fully
+  support `physics.engageGear` for your car (e.g. H-shifter).
 - **Teleported on game launch** — fixed in current version (stale commands are
   ignored at startup); update the Lua app.
 
