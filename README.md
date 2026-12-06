@@ -10,6 +10,8 @@ exact spot with your recorded position, velocity, direction and gear.
 drive lap → F9 (mark) → F10 (teleport back to the marker) → repeat
 ```
 
+📺 **Demo:** https://www.youtube.com/watch?v=EiKzeeGX_-4
+
 ## Requirements
 
 | Component | Version |
