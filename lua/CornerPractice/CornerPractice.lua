@@ -122,8 +122,16 @@ local lastEvent = 'app started ' .. os.date('%H:%M:%S')
 local pendingGears = {}   -- list of { gear = n, timer = t }
 local GEAR_DELAYS = { 0.25, 0.8 }
 
+local function playerCar()
+    local ok, sim = pcall(ac.getSim)
+    if ok and sim and sim.focusedCar and sim.focusedCar >= 0 then
+        return sim.focusedCar
+    end
+    return 0
+end
+
 local function carState()
-    local ok, cs = pcall(ac.getCarState, 0)
+    local ok, cs = pcall(ac.getCarState, playerCar())
     if ok then return cs end
     return nil
 end
@@ -162,7 +170,7 @@ local function doTeleport()
     -- engage gear FIRST so the drivetrain isn't in neutral while moving
     local gear = tonumber(marker.gear) or 0
     if gear ~= 0 and physics.engageGear then
-        pcall(physics.engageGear, 0, gear)
+        pcall(physics.engageGear, playerCar(), gear)
     end
     local pos = vec3(marker.pos[1], marker.pos[2], marker.pos[3])
     -- CSP's dir is the car's BACKWARD axis: negate velocity direction
@@ -171,13 +179,13 @@ local function doTeleport()
     if v and (v[1] ~= 0 or v[2] ~= 0 or v[3] ~= 0) then
         dir = vec3(-v[1], -v[2], -v[3]):normalize()
     end
-    local ok, err = pcall(physics.setCarPosition, 0, pos, dir)
+    local ok, err = pcall(physics.setCarPosition, playerCar(), pos, dir)
     if not ok then
         statusLine = 'setCarPosition error: ' .. tostring(err)
         return
     end
     if physics.setCarVelocity then
-        pcall(physics.setCarVelocity, 0, vec3(v[1], v[2], v[3]))
+        pcall(physics.setCarVelocity, playerCar(), vec3(v[1], v[2], v[3]))
     end
     if gear ~= 0 and physics.engageGear then
         for _, d in ipairs(GEAR_DELAYS) do
@@ -211,7 +219,7 @@ function script.update(dt)
         pg.timer = pg.timer - dt
         if pg.timer <= 0 then
             table.remove(pendingGears, i)
-            local ok, err = pcall(physics.engageGear, 0, pg.gear)
+            local ok, err = pcall(physics.engageGear, playerCar(), pg.gear)
             lastEvent = os.date('%H:%M:%S') .. ' gear ' .. tostring(pg.gear)
                 .. ' -> ' .. (ok and 'ok' or tostring(err))
         end
