@@ -1,5 +1,7 @@
 # AC Corner Practice
 
+<img src="assets/icon.png" width="128" alt="Corner Practice logo" />
+
 Practice a single corner or sector over and over in **Assetto Corsa 1** —
 Gran Turismo 7 style. Drive a lap, mark a timestamp, and teleport back to that
 exact spot with your recorded position, velocity, direction and gear.
