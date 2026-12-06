@@ -108,6 +108,32 @@ local function loadMarker()
     return jsonDecode(txt)
 end
 
+local function loadSettings()
+    local f = io.open(ipcDir .. 'settings.json', 'r')
+    if not f then return nil end
+    local txt = f:read('*a')
+    f:close()
+    return jsonDecode(txt)
+end
+
+local function saveSettings(s)
+    local f = io.open(ipcDir .. 'settings.json', 'w')
+    if f then f:write(jsonEncode(s)) f:close() end
+end
+
+-- user-definable hotkeys (key names from ui.KeyIndex, e.g. F9, G, H...)
+local settings = loadSettings() or {}
+settings.markKey = settings.markKey or 'F9'
+settings.teleportKey = settings.teleportKey or 'F10'
+settings.clearKey = settings.clearKey or 'F11'
+
+local function keyIndex(name)
+    if type(name) == 'string' and ui.KeyIndex[name] then
+        return ui.KeyIndex[name]
+    end
+    return nil
+end
+
 local function log(msg)
     pcall(ac.log, '[CornerPractice] ' .. msg)
 end
@@ -210,9 +236,10 @@ end
 
 function script.update(dt)
     dt = dt or 0
-    if ac.isKeyPressed(ui.KeyIndex.F9) then doMark() end
-    if ac.isKeyPressed(ui.KeyIndex.F10) then doTeleport() end
-    if ac.isKeyPressed(ui.KeyIndex.F11) then doClear() end
+    local mk, tk, ck = keyIndex(settings.markKey), keyIndex(settings.teleportKey), keyIndex(settings.clearKey)
+    if mk and ac.isKeyPressed(mk) then doMark() end
+    if tk and ac.isKeyPressed(tk) then doTeleport() end
+    if ck and ac.isKeyPressed(ck) then doClear() end
 
     for i = #pendingGears, 1, -1 do
         local pg = pendingGears[i]
@@ -239,6 +266,23 @@ function script.windowMain()
     else
         ui.text('no marker yet')
     end
-    ui.text('F9=mark   F10=teleport   F11=clear')
-    ui.text('(map these to wheel buttons with JoyToKey)')
+    ui.text(string.format('%s=mark   %s=teleport   %s=clear',
+        settings.markKey, settings.teleportKey, settings.clearKey))
+    ui.text('change keys via the gear icon (settings)')
+    ui.text('(wheel buttons: map them with JoyToKey)')
+end
+
+function script.windowSettings()
+    ui.text('Hotkeys (key names, e.g. F9, G, H, Space):')
+    local mk = ui.inputText('Mark', settings.markKey, 0, 64)
+    local tk = ui.inputText('Teleport', settings.teleportKey, 0, 64)
+    local ck = ui.inputText('Clear', settings.clearKey, 0, 64)
+    if mk ~= settings.markKey or tk ~= settings.teleportKey or ck ~= settings.clearKey then
+        settings.markKey, settings.teleportKey, settings.clearKey = mk, tk, ck
+        saveSettings(settings)
+        statusLine = 'hotkeys saved: ' .. mk .. ' / ' .. tk .. ' / ' .. ck
+    end
+    if not keyIndex(settings.markKey) or not keyIndex(settings.teleportKey) or not keyIndex(settings.clearKey) then
+        ui.text('warning: unknown key name (see ui.KeyIndex list)')
+    end
 end
