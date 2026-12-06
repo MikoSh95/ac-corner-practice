@@ -118,8 +118,9 @@ end
 local marker = loadMarker()
 local statusLine = marker and 'marker loaded from disk' or 'no marker — press F9 on track'
 local lastEvent = 'app started ' .. os.date('%H:%M:%S')
-local pendingGear = nil
-local GEAR_DELAY = 0.25
+-- gear re-engagements scheduled after teleport (position reset drops the gear)
+local pendingGears = {}   -- list of { gear = n, timer = t }
+local GEAR_DELAYS = { 0.25, 0.8 }
 
 local function carState()
     local ok, cs = pcall(ac.getCarState, 0)
@@ -137,7 +138,7 @@ local function doMark()
         pos = { cs.position.x, cs.position.y, cs.position.z },
         vel = { cs.velocity.x, cs.velocity.y, cs.velocity.z },
         speedKmh = cs.speedKmh,
-        gear = cs.gear,
+        gear = tonumber(cs.gear) or 0,
         gas = cs.gas,
         brake = cs.brake,
         setAt = os.date('%Y-%m-%d %H:%M:%S'),
@@ -159,8 +160,9 @@ local function doTeleport()
     end
     local cs = carState()
     -- engage gear FIRST so the drivetrain isn't in neutral while moving
-    if marker.gear and physics.engageGear then
-        pcall(physics.engageGear, 0, marker.gear)
+    local gear = tonumber(marker.gear) or 0
+    if gear ~= 0 and physics.engageGear then
+        pcall(physics.engageGear, 0, gear)
     end
     local pos = vec3(marker.pos[1], marker.pos[2], marker.pos[3])
     -- CSP's dir is the car's BACKWARD axis: negate velocity direction
@@ -177,12 +179,15 @@ local function doTeleport()
     if physics.setCarVelocity then
         pcall(physics.setCarVelocity, 0, vec3(v[1], v[2], v[3]))
     end
-    if marker.gear and physics.engageGear then
-        pendingGear = { gear = marker.gear, timer = GEAR_DELAY }
+    if gear ~= 0 and physics.engageGear then
+        for _, d in ipairs(GEAR_DELAYS) do
+            pendingGears[#pendingGears + 1] = { gear = gear, timer = d }
+        end
     end
     local now = carState()
-    statusLine = string.format('teleported: %.1f km/h, gear %s (now %.1f km/h)',
-        marker.speedKmh or -1, tostring(marker.gear), now and now.speedKmh or -1)
+    statusLine = string.format('teleported: %.1f km/h, gear %d (now gear %s, %.1f km/h)',
+        marker.speedKmh or -1, gear, now and tostring(now.gear) or '?',
+        now and now.speedKmh or -1)
     lastEvent = os.date('%H:%M:%S') .. ' F10 teleport OK'
     log(statusLine)
 end
@@ -201,13 +206,14 @@ function script.update(dt)
     if ac.isKeyPressed(ui.KeyIndex.F10) then doTeleport() end
     if ac.isKeyPressed(ui.KeyIndex.F11) then doClear() end
 
-    if pendingGear then
-        pendingGear.timer = pendingGear.timer - dt
-        if pendingGear.timer <= 0 then
-            local g = pendingGear.gear
-            pendingGear = nil
-            local ok, err = pcall(physics.engageGear, 0, g)
-            lastEvent = lastEvent .. ' | gear ' .. tostring(g) .. ' -> ' .. (ok and 'ok' or tostring(err))
+    for i = #pendingGears, 1, -1 do
+        local pg = pendingGears[i]
+        pg.timer = pg.timer - dt
+        if pg.timer <= 0 then
+            table.remove(pendingGears, i)
+            local ok, err = pcall(physics.engageGear, 0, pg.gear)
+            lastEvent = os.date('%H:%M:%S') .. ' gear ' .. tostring(pg.gear)
+                .. ' -> ' .. (ok and 'ok' or tostring(err))
         end
     end
 end

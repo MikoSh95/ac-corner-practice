@@ -29,9 +29,16 @@ Offline (single-player) sessions only — CSP ignores teleport calls online.
 
 1. **Install CSP** via Content Manager if you don't have it, and update it to
    the latest 0.3.x preview (Content Manager → CSP).
-2. **Install the app**: copy the `lua/CornerPractice` folder into
-   `<Steam>\steamapps\common\assettocorsa\apps\lua\` so you have
-   `apps\lua\CornerPractice\` with `manifest.ini`, `CornerPractice.lua` and `icon.png`.
+2. **Install the app** — two options:
+   - **Drag & drop (recommended):** download the `CornerPractice-<version>.zip`
+     asset from the [latest GitHub release](https://github.com/MikoSh95/ac-corner-practice/releases)
+     and drop it onto the Content Manager window.
+   - **Manual:** copy the `lua/CornerPractice` folder into
+     `<Steam>\steamapps\common\assettocorsa\apps\lua\` so you have
+     `apps\lua\CornerPractice\` with `manifest.ini`, `CornerPractice.lua` and `icon.png`.
+
+   To build the zip yourself: `.\scripts\package.ps1` (Windows) — it reads the
+   version from `manifest.ini`.
 3. **Enable the app**: Content Manager → **Content → Miscellaneous → Lua Apps**
    → tick **Corner Practice**.
 

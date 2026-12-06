@@ -1,0 +1,29 @@
+name: release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version from manifest
+        id: version
+        run: echo "v=$(grep -E '^VERSION' lua/CornerPractice/manifest.ini | cut -d= -f2 | tr -d ' ')" >> "$GITHUB_OUTPUT"
+
+      - name: Build drag-and-drop zip
+        run: |
+          mkdir -p stage/apps/lua
+          cp -r lua/CornerPractice stage/apps/lua/
+          cd stage
+          zip -r "../CornerPractice-${{ steps.version.outputs.v }}.zip" apps
+
+      - name: Attach zip to release
+        if: ${{ github.event_name == 'release' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          files: CornerPractice-${{ steps.version.outputs.v }}.zip
