@@ -15,7 +15,7 @@ drive lap → F9 (mark) → F10 (teleport back to the marker) → repeat
 | Windows | 10/11 (shared memory is Windows-only) |
 | Assetto Corsa 1 (Steam) | any recent patch — **AC Evo is not supported** |
 | Custom Shaders Patch (CSP) | **0.3.x preview** (needs `physics.setCarPosition` / `setCarVelocity`, added in 0.3.0-preview124+) |
-| Python | 3.10+ (3.12 64-bit recommended), via pyenv or python.org |
+| Python | **3.12 (64-bit)** — 3.12.7 is the version tested and proven working; 3.10+ should also work. Install via pyenv or python.org |
 | Python package | `keyboard` (global hotkeys) |
 
 Offline (single-player) sessions only — CSP ignores teleport calls online.
