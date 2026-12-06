@@ -54,6 +54,11 @@ Offline (single-player) sessions only — CSP ignores teleport calls online.
    | `F10` | **Teleport** — car jumps back to the marker with recorded state |
    | `F11` | Clear the marker |
 
+   **Wheel/button-box mapping:** if you don't want to reach for the keyboard
+   mid-corner, map `F9`/`F10`/`F11` to buttons on your wheel or button box with
+   a tool like [JoyToKey](https://joytokey.net/en/) — the recorder listens for
+   global key presses, so any device that emits them works.
+
    The recorder writes JSON files into
    `%USERPROFILE%\Documents\Assetto Corsa\corner_practice\` and the Lua app
    watches that folder (atomic writes, so no partial reads).
