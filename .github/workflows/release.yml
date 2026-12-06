@@ -26,6 +26,6 @@ jobs:
 
       - name: Attach zip to release
         if: ${{ github.event_name == 'release' }}
-        uses: softprops/action-gh-release@v2
-        with:
-          files: CornerPractice-${{ steps.version.outputs.v }}.zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.release.tag_name }}" "CornerPractice-${{ steps.version.outputs.v }}.zip" --repo "${{ github.repository }}" --clobber
