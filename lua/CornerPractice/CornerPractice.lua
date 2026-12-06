@@ -131,7 +131,7 @@ local function playerCar()
 end
 
 local function carState()
-    local ok, cs = pcall(ac.getCarState, playerCar())
+    local ok, cs = pcall(ac.getCar, playerCar())  -- ac.getCar is 0-based (getCarState is 1-based, deprecated)
     if ok then return cs end
     return nil
 end
