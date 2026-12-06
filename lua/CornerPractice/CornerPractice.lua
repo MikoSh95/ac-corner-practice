@@ -1,13 +1,39 @@
 -- CornerPractice.lua — CSP Lua app for Assetto Corsa 1 (CSP 0.3.x)
--- Watches <Documents>\Assetto Corsa\corner_practice\ for marker.json / command.json
--- written by the Python recorder, then teleports the player car:
---   physics.setCarPosition(0, vec3(pos), dirFromVelocity)
---   physics.setCarVelocity(0, vec3(vel))
--- Both invalidate the current lap (fine for practice).
+-- Fully self-contained: no external scripts needed.
+--   F9  = mark current position/speed/gear as the practice point
+--   F10 = teleport back to the marker (position + velocity + gear)
+--   F11 = clear the marker
+-- The marker is also persisted to
+--   <Documents>\Assetto Corsa\corner_practice\marker.json
+-- so it survives restarts.
+
+local ipcDir = ac.getFolder(ac.FolderID.Documents) .. '\\Assetto Corsa\\corner_practice\\'
 
 ----------------------------------------------------------------------
--- Minimal JSON (decode/encode) — no external module needed
+-- Minimal JSON encode/decode (marker persistence only)
 ----------------------------------------------------------------------
+local function jsonEncode(v)
+    if type(v) == 'table' then
+        if #v > 0 then
+            local p = {}
+            for _, x in ipairs(v) do p[#p + 1] = jsonEncode(x) end
+            return '[' .. table.concat(p, ',') .. ']'
+        end
+        local p = {}
+        for k, x in pairs(v) do p[#p + 1] = jsonEncode(tostring(k)) .. ':' .. jsonEncode(x) end
+        return '{' .. table.concat(p, ',') .. '}'
+    elseif type(v) == 'number' then
+        return string.format('%.6g', v)
+    elseif type(v) == 'boolean' then
+        return tostring(v)
+    end
+    return '"' .. tostring(v):gsub('[%c"\\]', function(c)
+        if c == '"' then return '\\"' end
+        if c == '\\' then return '\\\\' end
+        return string.format('\\u%04x', c:byte())
+    end) .. '"'
+end
+
 local function jsonDecode(txt)
     local pos = 1
     local function skipWs()
@@ -22,14 +48,9 @@ local function jsonDecode(txt)
             skipWs()
             if txt:sub(pos, pos) == '}' then pos = pos + 1 return t end
             while true do
-                skipWs()
-                local k = parseValue()
-                skipWs()
-                pos = pos + 1 -- ':'
-                t[k] = parseValue()
-                skipWs()
-                local d = txt:sub(pos, pos)
-                pos = pos + 1
+                skipWs(); local k = parseValue(); skipWs(); pos = pos + 1
+                t[k] = parseValue(); skipWs()
+                local d = txt:sub(pos, pos); pos = pos + 1
                 if d == '}' then return t end
             end
         elseif c == '[' then
@@ -38,10 +59,8 @@ local function jsonDecode(txt)
             skipWs()
             if txt:sub(pos, pos) == ']' then pos = pos + 1 return t end
             while true do
-                t[#t + 1] = parseValue()
-                skipWs()
-                local d = txt:sub(pos, pos)
-                pos = pos + 1
+                t[#t + 1] = parseValue(); skipWs()
+                local d = txt:sub(pos, pos); pos = pos + 1
                 if d == ']' then return t end
             end
         elseif c == '"' then
@@ -55,8 +74,7 @@ local function jsonDecode(txt)
                     s[#s + 1] = (n == 'n' and '\n') or (n == 't' and '\t') or n
                     pos = pos + 2
                 else
-                    s[#s + 1] = ch
-                    pos = pos + 1
+                    s[#s + 1] = ch; pos = pos + 1
                 end
             end
             return table.concat(s)
@@ -68,7 +86,6 @@ local function jsonDecode(txt)
                 pos = pos + #word
                 if word == 'true' then return true end
                 if word == 'false' then return false end
-                return nil
             end
             return nil
         end
@@ -78,55 +95,17 @@ local function jsonDecode(txt)
     return nil
 end
 
-local function jsonEncode(v)
-    if type(v) == 'table' then
-        if #v > 0 then
-            local parts = {}
-            for _, x in ipairs(v) do parts[#parts + 1] = jsonEncode(x) end
-            return '[' .. table.concat(parts, ',') .. ']'
-        end
-        local parts = {}
-        for k, x in pairs(v) do
-            parts[#parts + 1] = jsonEncode(tostring(k)) .. ':' .. jsonEncode(x)
-        end
-        return '{' .. table.concat(parts, ',') .. '}'
-    elseif type(v) == 'number' then
-        return string.format('%.6g', v)
-    elseif type(v) == 'boolean' then
-        return tostring(v)
-    end
-    return '"' .. tostring(v):gsub('[%c"\\]', function(c)
-        if c == '"' then return '\\"' end
-        if c == '\\' then return '\\\\' end
-        return string.format('\\u%04x', c:byte())
-    end) .. '"'
+local function saveMarker(m)
+    local f = io.open(ipcDir .. 'marker.json', 'w')
+    if f then f:write(jsonEncode(m)) f:close() end
 end
 
-----------------------------------------------------------------------
--- IPC folder + file helpers
-----------------------------------------------------------------------
-local ipcDir = ac.getFolder(ac.FolderID.Documents) .. '\\Assetto Corsa\\corner_practice\\'
-
-local function readRaw(name)
-    local f = io.open(ipcDir .. name, 'r')
+local function loadMarker()
+    local f = io.open(ipcDir .. 'marker.json', 'r')
     if not f then return nil end
     local txt = f:read('*a')
     f:close()
-    return txt
-end
-
-local function readJSON(name)
-    local raw = readRaw(name)
-    if not raw then return nil end
-    return jsonDecode(raw)
-end
-
-local function writeJSON(name, tbl)
-    local f = io.open(ipcDir .. name, 'w')
-    if not f then return false end
-    f:write(jsonEncode(tbl))
-    f:close()
-    return true
+    return jsonDecode(txt)
 end
 
 local function log(msg)
@@ -134,128 +113,101 @@ local function log(msg)
 end
 
 ----------------------------------------------------------------------
--- State + boot diagnostics
+-- State
 ----------------------------------------------------------------------
-local lastSeq = -1
-local marker = nil
-local statusLine = 'starting...'
-local pollTimer = 0
-local cmdCount = 0
-local lastEvent = 'none yet'
-local lastMarkerRaw = nil
-
-local bootInfo = {
-    loaded = os.date('%H:%M:%S'),
-    ipcDir = ipcDir,
-    hasSetCarPosition = (physics ~= nil and physics.setCarPosition ~= nil),
-    hasSetCarVelocity = (physics ~= nil and physics.setCarVelocity ~= nil),
-    hasVec3 = (vec3 ~= nil),
-}
-log('loaded; ipcDir=' .. ipcDir
-    .. ' setCarPosition=' .. tostring(bootInfo.hasSetCarPosition)
-    .. ' setCarVelocity=' .. tostring(bootInfo.hasSetCarVelocity))
-writeJSON('status.json', bootInfo)
-statusLine = 'loaded, watching corner_practice folder'
-
--- ignore any command left over from a previous session
-do
-    local cmd = readJSON('command.json')
-    if cmd and type(cmd.seq) == 'number' then lastSeq = cmd.seq end
-end
-
-local function carSpeedKmh()
-    local ok, cs = pcall(ac.getCarState, 0)
-    if ok and cs then
-        if cs.speedKmh then return cs.speedKmh end
-        if cs.speedMs then return cs.speedMs * 3.6 end
-    end
-    return -1
-end
-
--- gear changes applied shortly AFTER setCarPosition (same-tick gets overridden)
-local pendingGear = nil   -- { gear = n, timer = t }
+local marker = loadMarker()
+local statusLine = marker and 'marker loaded from disk' or 'no marker — press F9 on track'
+local lastEvent = 'app started ' .. os.date('%H:%M:%S')
+local pendingGear = nil
 local GEAR_DELAY = 0.25
 
-local function doTeleport(m)
+local function carState()
+    local ok, cs = pcall(ac.getCarState, 0)
+    if ok then return cs end
+    return nil
+end
+
+local function doMark()
+    local cs = carState()
+    if not cs then
+        statusLine = 'cannot read car state (on track?)'
+        return
+    end
+    marker = {
+        pos = { cs.position.x, cs.position.y, cs.position.z },
+        vel = { cs.velocity.x, cs.velocity.y, cs.velocity.z },
+        speedKmh = cs.speedKmh,
+        gear = cs.gear,
+        gas = cs.gas,
+        brake = cs.brake,
+        setAt = os.date('%Y-%m-%d %H:%M:%S'),
+    }
+    saveMarker(marker)
+    statusLine = string.format('MARKER SET: %.1f km/h, gear %d', cs.speedKmh, cs.gear)
+    lastEvent = os.date('%H:%M:%S') .. ' F9 mark @ ' .. string.format('%.1f km/h', cs.speedKmh)
+    log(statusLine)
+end
+
+local function doTeleport()
+    if not marker then
+        statusLine = 'no marker — press F9 first'
+        return
+    end
     if not (physics and physics.setCarPosition) then
-        return false, 'physics.setCarPosition not available in this CSP build'
+        statusLine = 'physics.setCarPosition not available (update CSP to 0.3.x)'
+        return
     end
+    local cs = carState()
     -- engage gear FIRST so the drivetrain isn't in neutral while moving
-    if m.gear and physics.engageGear then
-        pcall(physics.engageGear, 0, m.gear)
+    if marker.gear and physics.engageGear then
+        pcall(physics.engageGear, 0, marker.gear)
     end
-    local pos = vec3(m.pos[1], m.pos[2], m.pos[3])
-    -- CSP's dir is the car's BACKWARD axis, so negate the velocity direction.
-    -- Fall back to AI-spline alignment when standing still.
+    local pos = vec3(marker.pos[1], marker.pos[2], marker.pos[3])
+    -- CSP's dir is the car's BACKWARD axis: negate velocity direction
     local dir = nil
-    if m.vel and (m.vel[1] ~= 0 or m.vel[2] ~= 0 or m.vel[3] ~= 0) then
-        dir = vec3(-m.vel[1], -m.vel[2], -m.vel[3]):normalize()
+    local v = marker.vel
+    if v and (v[1] ~= 0 or v[2] ~= 0 or v[3] ~= 0) then
+        dir = vec3(-v[1], -v[2], -v[3]):normalize()
     end
     local ok, err = pcall(physics.setCarPosition, 0, pos, dir)
     if not ok then
-        return false, 'setCarPosition error: ' .. tostring(err)
+        statusLine = 'setCarPosition error: ' .. tostring(err)
+        return
     end
-    if m.vel and physics.setCarVelocity then
-        pcall(physics.setCarVelocity, 0, vec3(m.vel[1], m.vel[2], m.vel[3]))
+    if physics.setCarVelocity then
+        pcall(physics.setCarVelocity, 0, vec3(v[1], v[2], v[3]))
     end
-    if m.gear and physics.engageGear then
-        pendingGear = { gear = m.gear, timer = GEAR_DELAY }
+    if marker.gear and physics.engageGear then
+        pendingGear = { gear = marker.gear, timer = GEAR_DELAY }
     end
-    return true, string.format('teleported to (%.1f, %.1f, %.1f) gear=%s, speed now %.1f km/h',
-        m.pos[1], m.pos[2], m.pos[3], tostring(m.gear), carSpeedKmh())
+    local now = carState()
+    statusLine = string.format('teleported: %.1f km/h, gear %s (now %.1f km/h)',
+        marker.speedKmh or -1, tostring(marker.gear), now and now.speedKmh or -1)
+    lastEvent = os.date('%H:%M:%S') .. ' F10 teleport OK'
+    log(statusLine)
 end
 
-local function poll()
-    local raw = readRaw('marker.json')
-    if raw and raw ~= lastMarkerRaw then
-        lastMarkerRaw = raw
-        local m = jsonDecode(raw)
-        if m then
-            marker = m
-            lastEvent = os.date('%H:%M:%S') .. ' MARKER SET t='
-                .. tostring(m.t) .. 's speed=' .. tostring(m.speedKmh) .. ' km/h'
-        end
-    end
-
-    local cmd = readJSON('command.json')
-    if not cmd then return end
-    if cmd.seq ~= lastSeq then
-        cmdCount = cmdCount + 1
-        lastEvent = os.date('%H:%M:%S') .. ' cmd=' .. tostring(cmd.cmd)
-            .. ' seq=' .. tostring(cmd.seq)
-    end
-    if cmd.cmd == 'teleport' and cmd.seq ~= lastSeq then
-        lastSeq = cmd.seq
-        marker = marker or readJSON('marker.json')
-        if not marker then
-            statusLine = 'teleport ignored: no marker.json'
-            lastEvent = lastEvent .. ' | NO MARKER'
-            return
-        end
-        local ok, msg = doTeleport(marker)
-        statusLine = msg
-        lastEvent = lastEvent .. ' | teleport ' .. (ok and 'OK' or 'FAILED')
-        log(msg)
-        writeJSON('status.json', { seq = cmd.seq, ok = ok, msg = msg,
-                                   at = os.date('%H:%M:%S') })
-    end
+local function doClear()
+    marker = nil
+    local f = io.open(ipcDir .. 'marker.json', 'w')
+    if f then f:write('') f:close() end
+    statusLine = 'marker cleared'
+    lastEvent = os.date('%H:%M:%S') .. ' F11 clear'
 end
 
 function script.update(dt)
     dt = dt or 0
-    pollTimer = pollTimer + dt
-    if pollTimer >= 0.1 then
-        pollTimer = 0
-        poll()
-    end
+    if ac.isKeyPressed(ui.KeyIndex.F9) then doMark() end
+    if ac.isKeyPressed(ui.KeyIndex.F10) then doTeleport() end
+    if ac.isKeyPressed(ui.KeyIndex.F11) then doClear() end
+
     if pendingGear then
         pendingGear.timer = pendingGear.timer - dt
         if pendingGear.timer <= 0 then
             local g = pendingGear.gear
             pendingGear = nil
             local ok, err = pcall(physics.engageGear, 0, g)
-            lastEvent = lastEvent .. ' | gear ' .. tostring(g)
-                .. ' -> ' .. (ok and 'ok' or tostring(err))
+            lastEvent = lastEvent .. ' | gear ' .. tostring(g) .. ' -> ' .. (ok and 'ok' or tostring(err))
         end
     end
 end
@@ -264,17 +216,15 @@ function script.windowMain()
     ui.text('Corner Practice  [debug]')
     ui.text('status: ' .. statusLine)
     ui.text('last event: ' .. lastEvent)
-    ui.text('commands seen: ' .. cmdCount)
-    ui.text('ipc: ' .. ipcDir)
-    ui.text('setCarPosition: ' .. tostring(bootInfo.hasSetCarPosition)
-        .. '  setCarVelocity: ' .. tostring(bootInfo.hasSetCarVelocity))
     if marker then
-        ui.text(string.format('MARKER: t=%.2fs speed=%.1f km/h',
-            marker.t or -1, marker.speedKmh or -1))
+        ui.text(string.format('MARKER: %.1f km/h, gear %s',
+            marker.speedKmh or -1, tostring(marker.gear)))
         ui.text(string.format('  pos: %.1f, %.1f, %.1f',
             marker.pos[1], marker.pos[2], marker.pos[3]))
+        ui.text('  set at ' .. tostring(marker.setAt))
     else
-        ui.text('no marker yet (press F9 in recorder)')
+        ui.text('no marker yet')
     end
-    ui.text('recorder: F9=mark  F10=teleport  F11=clear')
+    ui.text('F9=mark   F10=teleport   F11=clear')
+    ui.text('(map these to wheel buttons with JoyToKey)')
 end
