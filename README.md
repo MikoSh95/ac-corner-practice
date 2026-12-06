@@ -69,9 +69,21 @@ No external scripts, no terminal, no Python environment needed.
    | `F11` | Clear the marker |
 
    **Wheel/button-box mapping:** if you don't want to reach for the keyboard
-   mid-corner, map `F9`/`F10`/`F11` to buttons on your wheel or button box with
+   mid-corner, map the hotkeys to buttons on your wheel or button box with
    a tool like [JoyToKey](https://joytokey.net/en/) — the app listens for
    in-game key presses, so any device that emits them works.
+
+### Custom hotkeys
+
+The keys are user-definable — no reinstall needed. Open the **Corner Practice**
+window in-game and click the **gear icon (settings)**:
+
+![Custom hotkeys settings](assets/settings.png)
+
+Type any key name from the game's key list (e.g. `F9`, `G`, `H`, `Space`) into
+the Mark / Teleport / Clear fields. The choice is saved to
+`Documents\Assetto Corsa\corner_practice\settings.json` and survives restarts.
+The main window always shows which keys are currently active.
 
    The marker is also saved to
    `%USERPROFILE%\Documents\Assetto Corsa\corner_practice\marker.json`, so it
