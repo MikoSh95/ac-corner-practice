@@ -26,6 +26,17 @@ Offline (single-player) sessions only — CSP ignores teleport calls online.
 
 ## Installation
 
+### Downloading (no GitHub experience needed)
+
+1. Open https://github.com/MikoSh95/ac-corner-practice in your browser.
+2. On the repo page, look at the right-hand side — click **Releases** (or scroll
+   down to the "Releases" section).
+3. Click the newest release (e.g. **v0.2.1**).
+4. Under **Assets**, click **CornerPractice-0.2.1.zip** — the file downloads.
+5. Drag that `.zip` file onto the **Content Manager** window — done, it installs itself.
+
+### Setup
+
 1. **Install CSP** via Content Manager if you don't have it, and update it to
    the latest 0.3.x preview (Content Manager → CSP).
 2. **Install the app** — two options:
