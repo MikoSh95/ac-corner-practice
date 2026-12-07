@@ -2,7 +2,7 @@
 -- Fully self-contained: no external scripts needed.
 --   F9  = mark current position/speed/gear/tyre temps as the practice point
 --   F10 = teleport back to the marker (position + velocity + gear + tyre temps),
---         with a configurable countdown hold (default 2 s) so the steering wheel
+--         with a configurable countdown hold (default 1 s) so the steering wheel
 --         can be pre-positioned before the car is released
 --   F11 = clear the marker
 -- The marker is also persisted to
@@ -128,7 +128,7 @@ local settings = loadSettings() or {}
 settings.markKey = settings.markKey or 'F9'
 settings.teleportKey = settings.teleportKey or 'F10'
 settings.clearKey = settings.clearKey or 'F11'
-settings.countdown = tonumber(settings.countdown) or 2.0   -- seconds the car is held at the marker after teleport
+settings.countdown = tonumber(settings.countdown) or 1.0   -- seconds the car is held at the marker after teleport
 
 local function keyIndex(name)
     if type(name) == 'string' and ui.KeyIndex[name] then

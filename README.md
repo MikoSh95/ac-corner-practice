@@ -6,7 +6,7 @@ Practice a single corner or sector over and over in **Assetto Corsa 1** —
 Gran Turismo 7 style. Drive a lap, mark a timestamp, and teleport back to that
 exact spot with your recorded position, velocity, direction, gear **and tyre
 temperatures**. After each teleport the car is held at the marker for a
-configurable countdown (default **2 s**) so you can set the steering wheel
+configurable countdown (default **1 s**) so you can set the steering wheel
 before launch.
 
 ```
@@ -68,7 +68,7 @@ No external scripts, no terminal, no Python environment needed.
    | Key | Action |
    |---|---|
    | `F9`  | **Mark** — save marker (position, velocity, heading, gear, pedals, tyre temperatures) to `marker.json` |
-   | `F10` | **Teleport** — car jumps back to the marker with the recorded state, is held there for the countdown (default 2 s, big timer in the app window), then released at the recorded speed |
+   | `F10` | **Teleport** — car jumps back to the marker with the recorded state, is held there for the countdown (default 1 s, big timer in the app window), then released at the recorded speed |
    | `F11` | Clear the marker |
 
    During the countdown the car is pinned at the marker — use the time to put
@@ -94,7 +94,7 @@ The main window always shows which keys are currently active.
 
 The same settings window has a **Countdown (s)** field — how long the car is
 held at the marker after a teleport before it is released at the recorded
-speed (default `2`, range 0–10, `0` = instant). Also persisted to
+speed (default `1`, range 0–10, `0` = instant). Also persisted to
 `settings.json`.
 
    The marker is also saved to
@@ -126,7 +126,7 @@ speed (default `2`, range 0–10, `0` = instant). Also persisted to
 - **Car lands in neutral / wheelspin** — the gear is re-engaged on release and
   again 0.25 s and 0.8 s later; if it still drops to neutral, your CSP build may
   not fully support `physics.engageGear` for your car (e.g. H-shifter). The
-  post-teleport countdown (default 2 s) also gives you time to straighten the
+  post-teleport countdown (default 1 s) also gives you time to straighten the
   wheel before launch.
 - **Tyre temperatures reset after teleport** — they are restored from the
   marker (core + inner/middle/outer per wheel) via `physics.setTyresTemperature`;
