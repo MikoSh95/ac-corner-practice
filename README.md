@@ -4,7 +4,10 @@
 
 Practice a single corner or sector over and over in **Assetto Corsa 1** —
 Gran Turismo 7 style. Drive a lap, mark a timestamp, and teleport back to that
-exact spot with your recorded position, velocity, direction and gear.
+exact spot with your recorded position, velocity, direction, gear **and tyre
+temperatures**. After each teleport the car is held at the marker for a
+configurable countdown (default **2 s**) so you can set the steering wheel
+before launch.
 
 ```
 drive lap → F9 (mark) → F10 (teleport back to the marker) → repeat
@@ -31,8 +34,8 @@ Offline (single-player) sessions only — CSP ignores teleport calls online.
 1. Open https://github.com/MikoSh95/ac-corner-practice in your browser.
 2. On the repo page, look at the right-hand side — click **Releases** (or scroll
    down to the "Releases" section).
-3. Click the newest release (e.g. **v0.2.1**).
-4. Under **Assets**, click **CornerPractice-0.2.1.zip** — the file downloads.
+3. Click the newest release (e.g. **v0.3.0**).
+4. Under **Assets**, click **CornerPractice-0.3.0.zip** — the file downloads.
 5. Drag that `.zip` file onto the **Content Manager** window — done, it installs itself.
 
 ### Setup
@@ -64,9 +67,13 @@ No external scripts, no terminal, no Python environment needed.
 
    | Key | Action |
    |---|---|
-   | `F9`  | **Mark** — save marker (position, velocity, heading, gear, pedals) to `marker.json` |
-   | `F10` | **Teleport** — car jumps back to the marker with recorded state |
+   | `F9`  | **Mark** — save marker (position, velocity, heading, gear, pedals, tyre temperatures) to `marker.json` |
+   | `F10` | **Teleport** — car jumps back to the marker with the recorded state, is held there for the countdown (default 2 s, big timer in the app window), then released at the recorded speed |
    | `F11` | Clear the marker |
+
+   During the countdown the car is pinned at the marker — use the time to put
+   the steering wheel in the right position. Set the countdown to `0` in the
+   settings for an instant release.
 
    **Wheel/button-box mapping:** if you don't want to reach for the keyboard
    mid-corner, map the hotkeys to buttons on your wheel or button box with
@@ -85,6 +92,11 @@ the Mark / Teleport / Clear fields. The choice is saved to
 `Documents\Assetto Corsa\corner_practice\settings.json` and survives restarts.
 The main window always shows which keys are currently active.
 
+The same settings window has a **Countdown (s)** field — how long the car is
+held at the marker after a teleport before it is released at the recorded
+speed (default `2`, range 0–10, `0` = instant). Also persisted to
+`settings.json`.
+
    The marker is also saved to
    `%USERPROFILE%\Documents\Assetto Corsa\corner_practice\marker.json`, so it
    survives game restarts.
@@ -92,14 +104,16 @@ The main window always shows which keys are currently active.
 ## How it works
 
 - **The Lua app (CSP, in-game)** reads the car state directly via
-  `ac.getCarState(0)` (position, velocity, gear, speed) and hotkeys via
-  `ac.isKeyPressed()`. On **F10** it calls `physics.setCarPosition(0, pos, dir)`
-  + `physics.setCarVelocity(0, vel)` + `physics.engageGear(0, gear)` (gear
-  re-engaged 0.25 s later as a safety net). Teleporting invalidates the current
-  lap — expected; judge yourself by micro-sector times, not official laps.
-
-See [docs/implementation-plan.md](docs/implementation-plan.md) for the full
-architecture and build notes.
+  `ac.getCar(...)` (position, velocity, gear, speed, per-wheel tyre
+  temperatures) and hotkeys via `ac.isKeyPressed()`. On **F10** it calls
+  `physics.setCarPosition(0, pos, dir)` + pins the car (position + zero
+  velocity re-asserted every frame) for the configured countdown, then
+  releases with `physics.setCarVelocity(0, vel)` + `physics.engageGear(0, gear)`
+  (gear re-engaged again 0.25 s and 0.8 s later as a safety net, since the
+  position reset drops it). Recorded tyre temperatures are restored with
+  `physics.setTyresTemperature(...)` (core + inner/middle/outer surface, per
+  wheel). Teleporting invalidates the current lap — expected; judge yourself
+  by micro-sector times, not official laps.
 
 ## Troubleshooting
 
@@ -109,9 +123,15 @@ architecture and build notes.
   UI: General → "Hide apps taskbar" is off; fully restart AC after copying files.
 - **Teleport does nothing / `setCarPosition: false`** — your CSP is too old;
   update to 0.3.x.
-- **Car lands in neutral / wheelspin** — the gear is re-engaged 0.25 s and 0.8 s
-  after the teleport; if it still drops to neutral, your CSP build may not fully
-  support `physics.engageGear` for your car (e.g. H-shifter).
+- **Car lands in neutral / wheelspin** — the gear is re-engaged on release and
+  again 0.25 s and 0.8 s later; if it still drops to neutral, your CSP build may
+  not fully support `physics.engageGear` for your car (e.g. H-shifter). The
+  post-teleport countdown (default 2 s) also gives you time to straighten the
+  wheel before launch.
+- **Tyre temperatures reset after teleport** — they are restored from the
+  marker (core + inner/middle/outer per wheel) via `physics.setTyresTemperature`;
+  if your CSP is very old and lacks that function, the app skips it silently and
+  only position/speed/gear are restored.
 - **Teleported on game launch** — fixed in current version (stale commands are
   ignored at startup); update the Lua app.
 
